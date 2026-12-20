@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="ploc:name" content="Quand le boire ?">
+<meta name="ploc:icon" content="peak-drinking">
+<meta name="description" content="Quand ouvrir chaque vin de la cave, et lequel choisir selon le repas et la soirée, grâce à une base de durées de garde.">
+<meta name="author" content="seemsharp">
+<meta name="ploc:version" content="1.0.0">
+<meta name="ploc:category" content="tasting">
+<meta name="ploc:permissions" content="read">
+<title>Quand le boire ?</title>
+<style>
+    :root {
+        color-scheme: light dark;
+        --bg: #f5f0eb; --card: #fff; --text: #2c2c2c; --muted: #6f6764; --line: #e6ddd6; --accent: #7b2d42; --on-accent: #fff;
+        --wait: #5b7590; --open: #6b8e5a; --peak: #2f7a4d; --soon: #b86a12; --past: #a33a32; --none: #8a817d;
+    }
+    @media (prefers-color-scheme: dark) {
+        :root {
+            --bg: #1c1a1b; --card: #2a2627; --text: #f1ecea; --muted: #aba29f; --line: #403a3b; --accent: #e08aa0; --on-accent: #2a1018;
+            --wait: #8fb0d0; --open: #9cc287; --peak: #6cc48f; --soon: #eba653; --past: #ec8379; --none: #a39b98;
+        }
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { font-family: -apple-system, system-ui, Arial, sans-serif; margin: 0 auto; max-width: 640px; padding: calc(20px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); background: var(--bg); color: var(--text); line-height: 1.4; }
+    h1 { color: var(--accent); margin: 0; font-size: 1.4rem; }
+    h2 { margin: 22px 0 8px; font-size: 1rem; }
+    p { margin: 0; }
+    .muted { color: var(--muted); font-size: .88rem; }
+    button, select, input { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .banner { margin-top: 12px; padding: 10px 12px; border: 1px dashed var(--muted); border-radius: 10px; font-size: .88rem; }
+    .tabs { display: flex; margin: 16px 0 4px; background: var(--line); border-radius: 12px; padding: 3px; }
+    .tabs button { flex: 1; min-height: 44px; border: 0; border-radius: 10px; background: none; font-weight: 600; }
+    .tabs button[aria-selected="true"] { background: var(--card); color: var(--accent); }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chips button { min-height: 44px; padding: 8px 14px; border-radius: 22px; border: 1px solid var(--line); background: var(--card); font-size: .93rem; }
+    .chips button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+    .list { display: grid; gap: 10px; margin-top: 12px; }
+    .wine { display: block; width: 100%; text-align: left; background: var(--card); border: 0; border-radius: 12px; padding: 14px; }
+    .top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+    .name { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+    .state { flex: none; font-size: .85rem; font-weight: 600; }
+    .sub { color: var(--muted); font-size: .86rem; margin-top: 2px; }
+    .why { margin-top: 8px; font-size: .9rem; }
+    .s-wait { color: var(--wait); } .s-open { color: var(--open); } .s-peak { color: var(--peak); }
+    .s-soon { color: var(--soon); } .s-past { color: var(--past); } .s-none { color: var(--none); }
+
+    .line { position: relative; height: 8px; margin: 14px 0 5px; border-radius: 4px; background: var(--line); }
+    .line i { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
+    .line .can { background: var(--open); opacity: .4; }
+    .line .best { background: var(--peak); }
+    .line .now { width: 3px; top: -5px; bottom: -5px; margin-left: -1.5px; background: var(--text); border-radius: 2px; }
+    .years { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+
+    .empty { background: var(--card); border-radius: 12px; padding: 20px; color: var(--muted); }
+    .fields { display: flex; gap: 10px; margin: 12px 0; }
+    .fields label { display: grid; gap: 4px; font-size: .86rem; color: var(--muted); min-width: 0; }
+    .fields label:first-child { flex: 1; }
+    .fields input, .fields select { width: 100%; min-height: 44px; font-size: 16px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
+    .fields label:last-child { width: 104px; }
+    .choice label:last-child { flex: 1; width: auto; }
+    .more { width: 100%; min-height: 48px; margin-top: 12px; border: 1px solid var(--accent); border-radius: 12px; background: none; color: var(--accent); font-weight: 600; }
+    .foot { margin-top: 18px; }
+</style>
+</head>
+<body>
+    <h1>Quand le boire ?</h1>
+    <p class="muted" id="summary">Chargement de la cave…</p>
+    <div class="banner" id="banner" hidden>Cave de démonstration. Ouvre cette page depuis PLOC pour voir tes propres vins.</div>
+
+    <div class="tabs" role="tablist">
+        <button role="tab" id="tab-tonight" aria-controls="tonight" aria-selected="true">Ce soir</button>
+        <button role="tab" id="tab-cellar" aria-controls="cellar" aria-selected="false">Ma cave</button>
+        <button role="tab" id="tab-base" aria-controls="base" aria-selected="false">La base</button>
+    </div>
+
+    <section id="tonight" role="tabpanel" aria-labelledby="tab-tonight">
+        <div class="fields choice">
+            <label>On mange <select id="meals"></select></label>
+            <label>La soirée <select id="evenings"></select></label>
+        </div>
+        <h2>À ouvrir</h2>
+        <div class="list" id="picks"></div>
+    </section>
+
+    <section id="cellar" role="tabpanel" aria-labelledby="tab-cellar" hidden>
+        <h2>Où en sont tes vins</h2>
+        <div class="chips" id="states"></div>
+        <div class="list" id="wines"></div>
+        <button class="more" id="more" hidden>Afficher la suite</button>
+    </section>
+
+    <section id="base" role="tabpanel" aria-labelledby="tab-base" hidden>
+        <div class="fields">
+            <label>Appellation ou région <input id="search" type="search" placeholder="Bandol, Chablis, Barolo…" autocomplete="off"></label>
+            <label>Millésime <input id="vintage" type="number" inputmode="numeric" min="1900" max="2100"></label>
+        </div>
+        <div class="chips" id="kinds"></div>
+        <div class="list" id="entries"></div>
+        <p class="muted foot">Durées indicatives, pour une bouteille de 75 cl bien conservée. Le domaine, le millésime et la cave peuvent les changer de plusieurs années. Repères croisés avec L'Hôtellerie Restauration, le tableau de maturité Vinum et Jancis Robinson.</p>
+    </section>
+
+<script>
+(() => {
+"use strict";
+
+/* ---------- La base de durées de garde ----------
+   Nom | alias (séparés par des virgules, "a+b" = les deux mots sont requis) | zone | type | style | ouvrable, apogée de, apogée à, limite
+   Les quatre nombres sont des années après le millésime.
+   Types  : R rouge, B blanc sec, P rosé, E effervescent, S moelleux/liquoreux, F muté, J oxydatif
+   Styles : RL rouge léger, RE rouge élégant, RM rouge charnu, RP rouge puissant, BV blanc vif, BR blanc ample, BA blanc aromatique,
+            RO rosé, EF bulles, LQ liquoreux, MU muté, OX oxydatif */
+const BASE = `
+Bordeaux|bordeaux|Bordeaux|R|RM|1,2,4,6
+Bordeaux supérieur, Côtes de Bordeaux|bordeaux superieur,cotes de bordeaux,cotes de bourg,cotes de blaye,blaye,castillon,cadillac cotes|Bordeaux|R|RM|2,3,7,10
+Médoc|medoc|Bordeaux|R|RM|4,6,12,16
+Haut-Médoc|haut medoc|Bordeaux|R|RP|5,7,15,20
+Moulis, Listrac|moulis,listrac|Bordeaux|R|RP|5,7,15,20
+Margaux|margaux|Bordeaux|R|RE|6,9,20,28
+Saint-Julien|saint julien|Bordeaux|R|RP|7,10,22,30
+Pauillac|pauillac|Bordeaux|R|RP|8,11,25,35
+Saint-Estèphe|saint estephe|Bordeaux|R|RP|7,10,24,32
+Graves rouge|graves|Bordeaux|R|RM|3,5,11,15
+Pessac-Léognan rouge|pessac leognan,pessac|Bordeaux|R|RP|6,8,20,28
+Saint-Émilion|saint emilion|Bordeaux|R|RM|3,5,10,14
+Saint-Émilion grand cru|saint emilion+grand cru|Bordeaux|R|RM|5,7,15,22
+Satellites de Saint-Émilion|montagne saint emilion,lussac,puisseguin,saint georges saint emilion|Bordeaux|R|RM|3,4,8,12
+Pomerol|pomerol|Bordeaux|R|RM|6,8,20,28
+Lalande-de-Pomerol|lalande de pomerol|Bordeaux|R|RM|4,5,11,15
+Fronsac|fronsac,canon fronsac|Bordeaux|R|RM|4,6,12,16
+Bordeaux blanc, Entre-deux-Mers|bordeaux,entre deux mers|Bordeaux|B|BV|0,1,3,4
+Graves blanc|graves|Bordeaux|B|BR|1,2,6,8
+Pessac-Léognan blanc|pessac leognan,pessac|Bordeaux|B|BR|3,4,10,15
+Sauternes, Barsac|sauternes,barsac|Bordeaux|S|LQ|4,8,25,40
+Loupiac, Cadillac, Sainte-Croix-du-Mont|loupiac,cadillac,sainte croix du mont,cerons|Bordeaux|S|LQ|2,4,12,18
+Bordeaux rosé, clairet|bordeaux,clairet|Bordeaux|P|RO|0,0,1,2
+Beaujolais nouveau|beaujolais+nouveau,beaujolais+primeur|Beaujolais|R|RL|0,0,0,1
+Beaujolais, Beaujolais-Villages|beaujolais|Beaujolais|R|RL|0,1,3,4
+Brouilly, Chiroubles, Régnié, Fleurie, Saint-Amour|brouilly,cote de brouilly,chiroubles,regnie,fleurie,saint amour|Beaujolais|R|RL|1,2,6,9
+Morgon, Moulin-à-Vent, Juliénas, Chénas|morgon,moulin a vent,julienas,chenas|Beaujolais|R|RE|2,4,9,13
+Bourgogne rouge|bourgogne,hautes cotes de nuits,hautes cotes de beaune,coteaux bourguignons|Bourgogne|R|RL|1,2,5,7
+Gevrey-Chambertin|gevrey chambertin|Bourgogne|R|RE|4,6,14,18
+Chambolle-Musigny|chambolle musigny|Bourgogne|R|RE|4,6,13,17
+Vosne-Romanée|vosne romanee|Bourgogne|R|RE|5,7,15,20
+Nuits-Saint-Georges|nuits saint georges|Bourgogne|R|RE|5,7,15,19
+Morey-Saint-Denis|morey saint denis|Bourgogne|R|RE|4,6,14,18
+Vougeot, Fixin, Marsannay, Côte de Nuits-Villages|vougeot,fixin,marsannay,cote de nuits villages|Bourgogne|R|RE|3,4,10,14
+Pommard|pommard|Bourgogne|R|RE|5,7,15,19
+Volnay|volnay|Bourgogne|R|RE|4,6,13,17
+Beaune, Savigny-lès-Beaune|beaune,savigny les beaune,hospices de beaune|Bourgogne|R|RE|3,5,11,14
+Aloxe-Corton, Pernand, Monthélie, Auxey, Santenay|aloxe corton,pernand vergelesses,ladoix,monthelie,auxey duresses,santenay,chorey les beaune,saint romain,maranges,chassagne montrachet,saint aubin|Bourgogne|R|RE|3,5,10,14
+Côte chalonnaise rouge|mercurey,givry,rully|Bourgogne|R|RE|2,4,8,11
+Irancy|irancy|Bourgogne|R|RE|2,4,8,11
+Grands crus de Bourgogne rouges|bourgogne+grand cru,chambertin,clos de vougeot,clos vougeot,musigny,bonnes mares,clos de la roche,clos saint denis,clos de tart,clos des lambrays,echezeaux,richebourg,romanee conti,romanee saint vivant,la tache,corton|Bourgogne|R|RE|8,11,25,35
+Bourgogne blanc, aligoté|bourgogne,bourgogne aligote,aligote,bouzeron|Bourgogne|B|BV|1,1,4,5
+Mâcon, Saint-Véran, Viré-Clessé|macon,saint veran,vire clesse|Bourgogne|B|BR|1,2,4,6
+Pouilly-Fuissé|pouilly fuisse,pouilly loche,pouilly vinzelles|Bourgogne|B|BR|2,3,8,10
+Petit Chablis|petit chablis|Bourgogne|B|BV|0,1,3,4
+Chablis|chablis|Bourgogne|B|BV|1,2,6,8
+Chablis premier cru|chablis+premier cru|Bourgogne|B|BV|3,4,9,13
+Chablis grand cru|chablis+grand cru|Bourgogne|B|BR|5,6,14,20
+Meursault|meursault|Bourgogne|B|BR|3,4,9,13
+Puligny, Chassagne-Montrachet|puligny montrachet,chassagne montrachet|Bourgogne|B|BR|3,5,10,14
+Saint-Aubin, Saint-Romain, Pernand, Auxey|saint aubin,saint romain,pernand vergelesses,auxey duresses,ladoix,beaune,savigny les beaune,santenay|Bourgogne|B|BR|2,3,7,10
+Côte chalonnaise blanc|rully,montagny,mercurey,givry|Bourgogne|B|BR|1,2,6,8
+Grands crus de Bourgogne blancs|bourgogne+grand cru,montrachet,batard montrachet,chevalier montrachet,bienvenues batard montrachet,corton charlemagne,corton,musigny|Bourgogne|B|BR|6,8,16,24
+Crémant|cremant|Divers|E|EF|1,2,4,6
+Champagne millésimé|champagne|Champagne|E|EF|5,7,15,22
+Côtes-du-Rhône|cotes du rhone|Rhône|R|RM|1,2,4,6
+Côtes-du-Rhône-Villages|cotes du rhone villages,cairanne,rasteau,plan de dieu,visan,seguret,sablet,valreas|Rhône|R|RM|2,3,7,9
+Ventoux, Luberon, Costières de Nîmes|ventoux,luberon,costieres de nimes,grignan les adhemar,vivarais|Rhône|R|RM|1,2,5,7
+Châteauneuf-du-Pape rouge|chateauneuf du pape|Rhône|R|RP|4,7,16,22
+Gigondas|gigondas|Rhône|R|RP|4,6,13,18
+Vacqueyras, Vinsobres, Beaumes-de-Venise, Lirac|vacqueyras,vinsobres,beaumes de venise,lirac|Rhône|R|RP|3,4,9,13
+Crozes-Hermitage, Saint-Joseph rouge|crozes hermitage,saint joseph|Rhône|R|RP|2,4,9,12
+Cornas|cornas|Rhône|R|RP|5,8,18,25
+Côte-Rôtie|cote rotie|Rhône|R|RP|5,8,18,25
+Hermitage rouge|hermitage,ermitage|Rhône|R|RP|7,10,25,35
+Condrieu|condrieu,chateau grillet|Rhône|B|BA|1,2,5,8
+Hermitage blanc|hermitage,ermitage|Rhône|B|BR|4,8,18,25
+Châteauneuf-du-Pape blanc|chateauneuf du pape|Rhône|B|BR|1,2,8,14
+Rhône blanc|cotes du rhone,crozes hermitage,saint joseph,saint peray,lirac,ventoux,luberon,vacqueyras,cotes du rhone villages|Rhône|B|BR|1,2,5,7
+Tavel|tavel|Rhône|P|RO|0,1,3,5
+Muscat de Beaumes-de-Venise|beaumes de venise,muscat de beaumes de venise|Rhône|F|MU|0,1,4,6
+Bandol rouge|bandol|Provence|R|RP|6,9,20,30
+Bandol blanc|bandol|Provence|B|BR|1,2,6,8
+Bandol rosé|bandol|Provence|P|RO|0,1,4,6
+Côtes de Provence, Coteaux d'Aix rouge|cotes de provence,coteaux d aix,coteaux d aix en provence,coteaux varois,pierrevert|Provence|R|RM|2,3,7,10
+Palette rouge|palette|Provence|R|RP|5,7,15,22
+Les Baux-de-Provence, Alpilles|baux de provence,alpilles|Provence|R|RP|4,6,13,20
+Bellet rouge|bellet|Provence|R|RM|3,4,9,13
+Cassis, Provence blanc|cassis,cotes de provence,coteaux d aix,coteaux varois,bellet,baux de provence|Provence|B|BV|1,1,4,6
+Palette blanc|palette|Provence|B|BR|3,5,12,20
+Provence rosé|cotes de provence,coteaux d aix,coteaux varois,cassis,baux de provence,palette,bellet,mediterranee|Provence|P|RO|0,0,1,2
+Corse rouge|corse,patrimonio,ajaccio,figari,sartene|Corse|R|RM|2,3,8,12
+Corse blanc|corse,patrimonio,ajaccio,figari|Corse|B|BA|0,1,4,6
+Languedoc|languedoc,coteaux du languedoc,minervois,corbieres,faugeres,saint chinian,cabardes,fitou|Languedoc-Roussillon|R|RM|2,3,7,9
+Pic Saint-Loup, Terrasses du Larzac, La Clape|pic saint loup,terrasses du larzac,la clape,montpeyroux,la liviniere,corbieres boutenac|Languedoc-Roussillon|R|RP|3,5,10,14
+Côtes du Roussillon, Collioure|cotes du roussillon,roussillon,collioure,maury sec|Languedoc-Roussillon|R|RP|2,4,9,13
+Languedoc blanc, Picpoul|languedoc,picpoul,corbieres,minervois,la clape,limoux,cotes du roussillon,faugeres,saint chinian|Languedoc-Roussillon|B|BV|0,1,4,5
+Limoux, blanquette|limoux,blanquette|Languedoc-Roussillon|E|EF|0,1,3,5
+Banyuls, Maury|banyuls,maury,rivesaltes|Languedoc-Roussillon|F|MU|2,5,25,45
+Muscat de Rivesaltes, Frontignan|muscat de rivesaltes,muscat de frontignan,frontignan,lunel,mireval|Languedoc-Roussillon|F|MU|0,1,4,6
+Cahors|cahors|Sud-Ouest|R|RP|4,6,13,18
+Madiran|madiran|Sud-Ouest|R|RP|5,8,18,25
+Bergerac, Buzet, Gaillac, Fronton|bergerac,buzet,gaillac,fronton,marcillac,cotes de duras,cotes du marmandais|Sud-Ouest|R|RM|1,2,5,7
+Pécharmant, Irouléguy, Saint-Mont|pecharmant,irouleguy,saint mont|Sud-Ouest|R|RP|3,5,10,14
+Jurançon sec, Pacherenc sec|jurancon,pacherenc,irouleguy,saint mont|Sud-Ouest|B|BA|1,2,6,9
+Bergerac blanc, Gaillac, Côtes de Gascogne|bergerac,gaillac,cotes de gascogne,buzet,montravel|Sud-Ouest|B|BV|0,1,2,4
+Jurançon moelleux, Pacherenc|jurancon,pacherenc|Sud-Ouest|S|LQ|2,5,15,25
+Monbazillac, Saussignac|monbazillac,saussignac,cotes de montravel|Sud-Ouest|S|LQ|2,5,15,25
+Chinon, Bourgueil, Saint-Nicolas|chinon,bourgueil,saint nicolas de bourgueil|Loire|R|RM|2,4,10,15
+Saumur-Champigny, Saumur|saumur champigny,saumur|Loire|R|RM|2,3,8,12
+Anjou, Touraine rouge|anjou,touraine,cheverny|Loire|R|RL|1,1,4,6
+Sancerre, Menetou-Salon rouge|sancerre,menetou salon|Loire|R|RE|2,3,7,10
+Muscadet|muscadet|Loire|B|BV|0,1,3,5
+Muscadet crus communaux|muscadet+clisson,muscadet+gorges,muscadet+le pallet|Loire|B|BV|3,5,10,15
+Sancerre, Pouilly-Fumé|sancerre,pouilly fume,menetou salon,quincy,reuilly|Loire|B|BV|1,1,5,8
+Touraine, Cheverny blanc|touraine,cheverny|Loire|B|BV|0,1,3,4
+Savennières|savennieres,coulee de serrant,roche aux moines|Loire|B|BR|4,6,15,25
+Vouvray, Montlouis secs|vouvray,montlouis|Loire|B|BR|2,4,10,18
+Anjou, Saumur blanc|anjou,saumur|Loire|B|BR|1,3,8,12
+Vouvray, Montlouis moelleux|vouvray,montlouis|Loire|S|LQ|4,8,25,40
+Coteaux du Layon, Bonnezeaux, Quarts de Chaume|coteaux du layon,bonnezeaux,quarts de chaume,coteaux de l aubance|Loire|S|LQ|3,7,22,35
+Bulles de Loire|vouvray,montlouis,saumur|Loire|E|EF|0,1,4,6
+Rosé de Loire, Cabernet d'Anjou|anjou,cabernet d anjou,rose de loire,sancerre|Loire|P|RO|0,0,2,3
+Alsace blanc|alsace,sylvaner,edelzwicker|Alsace|B|BA|1,2,5,8
+Alsace riesling|alsace+riesling|Alsace|B|BV|1,3,8,12
+Alsace grand cru|alsace+grand cru|Alsace|B|BA|3,5,14,20
+Alsace vendanges tardives, grains nobles|alsace+vendanges tardives,alsace+vendange tardive,alsace+grains nobles,alsace|Alsace|S|LQ|4,7,20,35
+Alsace pinot noir|alsace|Alsace|R|RL|1,2,5,8
+Jura rouge|arbois,cotes du jura,jura|Jura|R|RL|1,2,7,10
+Jura blanc|arbois,cotes du jura,jura,etoile|Jura|B|BR|1,3,10,15
+Vin jaune, Château-Chalon|vin jaune,chateau chalon,arbois,cotes du jura|Jura|J|OX|7,12,45,60
+Vin de paille|vin de paille|Jura|S|LQ|4,7,25,40
+Savoie blanc|savoie,apremont,abymes,roussette|Savoie|B|BV|0,1,3,5
+Chignin-Bergeron|chignin bergeron,bergeron|Savoie|B|BA|1,2,5,8
+Savoie rouge|savoie,mondeuse|Savoie|R|RL|1,2,5,8
+Barolo, Barbaresco|barolo,barbaresco|Italie|R|RE|6,9,20,28
+Langhe, Barbera, Dolcetto|langhe,barbera,dolcetto|Italie|R|RM|1,3,6,9
+Chianti, Chianti classico|chianti|Italie|R|RM|3,4,8,11
+Chianti riserva|chianti+riserva|Italie|R|RM|4,6,12,16
+Brunello di Montalcino|brunello,montalcino|Italie|R|RP|6,8,16,25
+Rosso di Montalcino, Montepulciano|rosso di montalcino,montepulciano|Italie|R|RM|3,4,9,13
+Bolgheri, super-toscans|bolgheri,sassicaia,ornellaia,tignanello|Italie|R|RP|5,8,18,25
+Amarone|amarone|Italie|R|RP|5,7,16,25
+Valpolicella|valpolicella|Italie|R|RL|1,2,5,7
+Etna, Aglianico, Taurasi|etna,taurasi,aglianico|Italie|R|RP|3,5,12,18
+Primitivo, Nero d'Avola|primitivo,nero d avola,puglia,pouilles|Italie|R|RM|1,2,5,7
+Soave, Pinot grigio, Vermentino|soave,pinot grigio,vermentino,gavi,verdicchio|Italie|B|BV|0,1,3,5
+Prosecco|prosecco|Italie|E|EF|0,0,1,2
+Lambrusco|lambrusco|Italie|E|EF|0,0,1,2
+Franciacorta|franciacorta|Italie|E|EF|3,4,9,13
+Rioja, crianza|rioja|Espagne|R|RM|2,4,8,11
+Rioja reserva|rioja+reserva|Espagne|R|RM|4,6,14,20
+Rioja gran reserva|rioja+gran reserva|Espagne|R|RE|6,9,22,32
+Ribera del Duero|ribera del duero|Espagne|R|RP|3,5,13,20
+Priorat|priorat,priorato,montsant|Espagne|R|RP|4,6,14,20
+Toro, Jumilla|toro,jumilla,bierzo|Espagne|R|RP|2,3,8,12
+Rías Baixas, Rueda|rias baixas,albarino,rueda|Espagne|B|BV|0,1,3,5
+Cava|cava|Espagne|E|EF|1,2,4,6
+Porto vintage|porto+vintage,port+vintage|Portugal|F|MU|8,15,40,60
+Porto LBV|porto+lbv,porto+late bottled|Portugal|F|MU|4,5,12,18
+Madère|madere,madeira|Portugal|F|MU|5,10,60,90
+Douro, Alentejo rouge|douro,alentejo,dao,bairrada|Portugal|R|RP|3,4,10,14
+Vinho verde|vinho verde|Portugal|B|BV|0,0,2,3
+Riesling allemand ou autrichien|mosel,moselle,rheingau,pfalz,nahe,rheinhessen,wachau,kamptal|Allemagne, Autriche|B|BA|2,4,12,18
+Riesling liquoreux, vin de glace|mosel,moselle,rheingau,eiswein,auslese,beerenauslese|Allemagne, Autriche|S|LQ|4,7,22,35
+Tokaj|tokaj,tokaji|Hongrie|S|LQ|4,8,25,40
+Napa, Californie cabernet|napa,sonoma,californie,california|États-Unis|R|RP|4,6,14,20
+Oregon pinot noir|oregon,willamette|États-Unis|R|RE|2,4,9,12
+Argentine malbec|mendoza,argentine,argentina,cafayate|Argentine|R|RP|2,3,8,11
+Chili|maipo,colchagua,chili,chile,aconcagua|Chili|R|RM|2,3,8,11
+Australie shiraz|barossa,mclaren vale,australie,australia,coonawarra|Australie|R|RP|3,4,10,15
+Afrique du Sud|stellenbosch,swartland,afrique du sud,south africa|Afrique du Sud|R|RP|2,4,9,13
+Nouvelle-Zélande sauvignon|marlborough,nouvelle zelande,new zealand|Nouvelle-Zélande|B|BV|0,1,3,4
+Liban|bekaa,liban,lebanon|Liban|R|RP|4,6,14,22
+IGP, vin de France rouge|pays d oc,vin de france,vin de pays,igp|France|R|RM|0,1,3,5
+IGP, vin de France blanc|pays d oc,vin de france,vin de pays,igp|France|B|BV|0,1,2,4
+IGP, vin de France rosé|pays d oc,vin de france,vin de pays,igp|France|P|RO|0,0,1,2
+`.trim().split("\n").map(line => {
+    const [name, alias, zone, kind, style, years] = line.split("|");
+    return { name, alias: alias.split(","), zone, kind, style, years: years.split(",").map(Number) };
+});
+
+// Repli par région puis par couleur quand l'appellation n'est pas reconnue.
+const BY_REGION = {
+    "bordeaux": { R: "Bordeaux supérieur, Côtes de Bordeaux", B: "Graves blanc" },
+    "bourgogne": { R: "Bourgogne rouge", B: "Bourgogne blanc, aligoté" },
+    "beaujolais": { R: "Beaujolais, Beaujolais-Villages" },
+    "rhone": { R: "Côtes-du-Rhône-Villages", B: "Rhône blanc" },
+    "provence": { R: "Côtes de Provence, Coteaux d'Aix rouge", B: "Cassis, Provence blanc", P: "Provence rosé" },
+    "corse": { R: "Corse rouge", B: "Corse blanc" },
+    "languedoc": { R: "Languedoc", B: "Languedoc blanc, Picpoul" },
+    "roussillon": { R: "Côtes du Roussillon, Collioure", B: "Languedoc blanc, Picpoul", F: "Banyuls, Maury" },
+    "sud ouest": { R: "Bergerac, Buzet, Gaillac, Fronton", B: "Bergerac blanc, Gaillac, Côtes de Gascogne", S: "Monbazillac, Saussignac" },
+    "loire": { R: "Anjou, Touraine rouge", B: "Touraine, Cheverny blanc", S: "Coteaux du Layon, Bonnezeaux, Quarts de Chaume", P: "Rosé de Loire, Cabernet d'Anjou", E: "Bulles de Loire" },
+    "alsace": { R: "Alsace pinot noir", B: "Alsace blanc", S: "Alsace vendanges tardives, grains nobles" },
+    "jura": { R: "Jura rouge", B: "Jura blanc", J: "Vin jaune, Château-Chalon" },
+    "savoie": { R: "Savoie rouge", B: "Savoie blanc" },
+    "champagne": { E: "Champagne millésimé" },
+    "toscane": { R: "Chianti, Chianti classico" },
+    "piemont": { R: "Langhe, Barbera, Dolcetto" }
+};
+const BY_KIND = {
+    R: { name: "rouge en général", style: "RM", years: [2, 3, 6, 9] },
+    B: { name: "blanc sec en général", style: "BV", years: [1, 1, 4, 5] },
+    P: { name: "rosé en général", style: "RO", years: [0, 0, 1, 2] },
+    E: { name: "effervescent en général", style: "EF", years: [1, 2, 4, 6] },
+    S: { name: "moelleux en général", style: "LQ", years: [2, 5, 15, 22] },
+    F: { name: "vin muté en général", style: "MU", years: [2, 5, 20, 30] },
+    J: { name: "vin oxydatif en général", style: "OX", years: [7, 10, 35, 50] }
+};
+const KINDS = { R: "Rouge", B: "Blanc", P: "Rosé", E: "Bulles", S: "Moelleux", F: "Muté", J: "Jaune" };
+// Une couleur saisie dans PLOC peut couvrir plusieurs types : un sauternes est souvent noté « blanc ».
+const COMPATIBLE = { R: ["F", "E"], B: ["S", "E", "J", "F"], P: ["E"], E: [], S: ["F"], F: ["S"], J: [] };
+
+const STYLES = {
+    RL: { label: "rouge léger", temp: "14 °C" },
+    RE: { label: "rouge élégant", temp: "16 °C" },
+    RM: { label: "rouge charnu", temp: "16 °C" },
+    RP: { label: "rouge puissant", temp: "17 °C" },
+    BV: { label: "blanc vif", temp: "9 °C" },
+    BR: { label: "blanc ample", temp: "12 °C" },
+    BA: { label: "blanc aromatique", temp: "10 °C" },
+    RO: { label: "rosé", temp: "10 °C" },
+    EF: { label: "bulles", temp: "8 °C" },
+    LQ: { label: "liquoreux", temp: "9 °C" },
+    MU: { label: "vin muté", temp: "14 °C" },
+    OX: { label: "blanc oxydatif", temp: "14 °C" }
+};
+
+/* ---------- Repas et soirées ---------- */
+
+// 3 = accord classique, 2 = bon accord, 1 = possible. Un style absent n'est pas proposé.
+const MEALS = [
+    ["any", "Peu importe", null],
+    ["apero", "Apéritif", { EF: 3, BV: 3, RO: 3, BA: 2, RL: 1, OX: 1 }],
+    ["sea", "Huîtres, fruits de mer", { BV: 3, EF: 2, BR: 1 }],
+    ["fish", "Poisson", { BV: 3, BR: 3, RO: 1, EF: 1, BA: 1 }],
+    ["poultry", "Volaille, viande blanche", { BR: 3, RE: 3, RL: 2, RM: 1, OX: 2 }],
+    ["red", "Bœuf, agneau", { RP: 3, RM: 3, RE: 2 }],
+    ["stew", "Gibier, plat mijoté", { RP: 3, RE: 3, RM: 2 }],
+    ["bbq", "Barbecue", { RM: 3, RP: 2, RO: 2, RL: 2 }],
+    ["raclette", "Raclette, fondue", { BV: 3, RL: 2, BR: 2, OX: 2 }],
+    ["pizza", "Pizza, pâtes", { RM: 3, RL: 3, RO: 2 }],
+    ["spicy", "Asiatique, épicé", { BA: 3, RO: 2, RL: 1, LQ: 1, EF: 1 }],
+    ["veg", "Légumes, végétarien", { BV: 3, RO: 3, RL: 2, BA: 2, BR: 2 }],
+    ["foie", "Foie gras", { LQ: 3, BA: 2, EF: 2, MU: 1 }],
+    ["cheese", "Fromages", { BR: 3, OX: 3, BV: 2, LQ: 2, MU: 2, RL: 1 }],
+    ["fruit", "Dessert aux fruits", { LQ: 3, EF: 2, MU: 1 }],
+    ["choco", "Dessert au chocolat", { MU: 3 }]
+];
+
+const EVENINGS = [
+    ["any", "Peu importe"],
+    ["week", "Soir de semaine"],
+    ["friends", "Entre amis"],
+    ["love", "En amoureux"],
+    ["party", "Fête, grand repas"],
+    ["geek", "Dégustation"]
+];
+
+const STATES = {
+    soon: "À boire vite", peak: "À l'apogée", open: "Déjà ouvrable",
+    wait: "À attendre", past: "Sans doute passé", none: "Sans repère"
+};
+const STATE_ORDER = ["soon", "peak", "open", "past", "wait", "none"];
+
+const YEAR = new Date().getFullYear();
+const PAGE = 40;
+const ui = { meal: "any", evening: "any", state: "all", kind: "all", shown: PAGE };
+let cellar = [];
+let medianPrice = null;
+
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+};
+
+/* ---------- Reconnaître le vin ---------- */
+
+const norm = text => (" " + String(text ?? "").toLowerCase()
+    .replace(/œ/g, "oe").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ") + " ")
+    .replace(/ st /g, " saint ").replace(/ ste /g, " sainte ").replace(/ 1er /g, " premier ").replace(/ crus /g, " cru ")
+    .replace(/\s+/g, " ");
+const has = (text, words) => text.includes(" " + words + " ");
+const isYear = value => Number.isInteger(value) && value > 1800 && value < 2200;
+
+function kindOf(color, text) {
+    if (/ (vin jaune|chateau chalon) /.test(text)) return "J";
+    if (/ (vendanges? tardives?|grains nobles|vin de paille|moelleux|liquoreux|eiswein) /.test(text)) return "S";
+    if (/ cremant /.test(text)) return "E";
+    const c = norm(color);
+    if (/efferv|mousseux|petillant|champagne|sparkling|bulle/.test(c)) return "E";
+    if (/liquoreux|moelleux|doux|sweet/.test(c)) return "S";
+    if (/mute|fortif|vdn/.test(c)) return "F";
+    if (/jaune/.test(c)) return "J";
+    if (/rose/.test(c)) return "P";
+    if (/rouge|red|tinto|rosso/.test(c)) return "R";
+    if (/blanc|white|bianco|orange/.test(c)) return "B";
+    return null;
+}
+
+function findEntry(baseText, fullText, kind) {
+    let best = null;
+    for (const entry of BASE) {
+        const fit = !kind ? 1 : entry.kind === kind ? 2 : COMPATIBLE[kind].includes(entry.kind) ? 1 : 0;
+        if (!fit) continue;
+        for (const alias of entry.alias) {
+            const [main, ...extra] = alias.split("+");
+            if (!has(baseText, main) || !extra.every(word => has(fullText, word))) continue;
+            // L'alias le plus précis gagne, puis le bon type de vin.
+            const score = alias.length * 10 + fit;
+            if (!best || score > best.score) best = { entry, score };
+        }
+    }
+    return best?.entry ?? null;
+}
+
+/** Durée de garde d'un vin : appellation, sinon nom, sinon région, sinon couleur. */
+function lookup(wine) {
+    const full = norm([wine.name, wine.cuvee, wine.appellation, wine.classification, wine.grapes].join(" "));
+    const kind = kindOf(wine.color, full);
+    let entry = findEntry(norm(wine.appellation), full, kind);
+    let source = "Appellation";
+    if (!entry) entry = findEntry(norm([wine.name, wine.cuvee].join(" ")), full, kind);
+    if (!entry && kind) {
+        const place = norm(wine.region);
+        const key = Object.keys(BY_REGION).find(name => has(place, name) && BY_REGION[name][kind]);
+        entry = key ? BASE.find(e => e.name === BY_REGION[key][kind]) : null;
+        source = "Estimation par région";
+    }
+    if (!entry && kind) {
+        entry = { ...BY_KIND[kind], kind };
+        source = "Estimation large";
+    }
+    if (!entry) return null;
+
+    let factor = 1;
+    const notes = [];
+    if (entry.zone === "Bourgogne" && has(full, "premier cru") && !/premier cru|Grands crus/.test(entry.name)) { factor *= 1.25; notes.push("premier cru"); }
+    if (entry.zone === "Bordeaux" && entry.kind === "R" && / (cru classe|premier cru) /.test(full)) { factor *= 1.3; notes.push("cru classé"); }
+    if (wine.volume >= 1.5) { factor *= 1.25; notes.push("grand format"); }
+    if (wine.volume > 0 && wine.volume <= 0.5 && entry.kind !== "J") { factor *= 0.75; notes.push("petit format"); }
+    return { kind: entry.kind, style: entry.style, years: entry.years.map(y => Math.round(y * factor)), label: `${source} : ${[entry.name, ...notes].join(", ")}` };
+}
+
+/** Fenêtre en années réelles : [ouvrable, apogée de, apogée à, limite]. Les dates saisies dans PLOC passent avant la base. */
+function windowOf(wine, found) {
+    const read = period => period && isYear(period.from) && isYear(period.to) && period.from <= period.to ? [period.from, period.to] : null;
+    const peak = read(wine.apogee);
+    const drink = read(wine.drinkPeriod);
+    if (peak || drink) {
+        const [a, b] = peak ?? drink;
+        // Apogée seule : elle est respectée, et la base complète la limite.
+        const limit = found && isYear(wine.vintage) ? wine.vintage + found.years[3] : b;
+        const [first, last] = drink ?? [a, limit];
+        return { range: [Math.min(first, a), a, b, Math.max(last, b)], label: "Dates saisies dans PLOC" };
+    }
+    if (!isYear(wine.vintage) || !found) return null;
+    return { range: found.years.map(y => wine.vintage + y), label: found.label };
+}
+
+function stateOf(range) {
+    if (!range) return "none";
+    const [first, from, to, last] = range;
+    if (YEAR < first) return "wait";
+    if (YEAR < from) return "open";
+    if (YEAR > last) return "past";
+    // Dernière année de l'apogée ou de la fenêtre : il faut y penser maintenant.
+    return YEAR > to || YEAR === last ? "soon" : "peak";
+}
+
+function prepare(wines) {
+    const prices = wines.map(w => w.price).filter(p => p > 0).sort((a, b) => a - b);
+    medianPrice = prices.length ? prices[Math.floor(prices.length / 2)] : null;
+    cellar = wines.map(wine => {
+        const found = lookup(wine);
+        const win = windowOf(wine, found);
+        const life = found ? found.years[3] : 0;
+        let rank = life >= 18 ? 2 : life >= 10 ? 1 : 0;
+        if (medianPrice && wine.price >= medianPrice * 2.5) rank = 2;
+        return {
+            ...wine, kind: found?.kind ?? null, style: found?.style ?? null, rank,
+            range: win?.range ?? null, label: win?.label ?? (isYear(wine.vintage) ? "Couleur et appellation non renseignées" : "Sans millésime : à boire dans les 2 ou 3 ans après l'achat"),
+            state: stateOf(win?.range)
+        };
+    });
+}
+
+/* ---------- Choisir pour ce soir ---------- */
+
+function rate(wine) {
+    const meal = MEALS.find(m => m[0] === ui.meal);
+    const match = meal[2] ? (meal[2][wine.style] ?? 0) : 2;
+    if (!match || wine.state === "wait") return null;
+
+    const reasons = [];
+    if (meal[2]) reasons.push(`${match === 3 ? "accord classique" : match === 2 ? "bon accord" : "accord possible"} (${STYLES[wine.style].label})`);
+    let score = match * 3 + { soon: 4, peak: 4, open: 1, none: 1, past: -3 }[wine.state];
+    if (wine.isFavorite) score += 0.5;
+
+    const { rank, state, style, bottles } = wine;
+    if (ui.evening === "week") {
+        score += [3, 0, -5][rank] + (state === "soon" ? 1 : 0);
+        if (rank === 0) reasons.push("sans cérémonie");
+    } else if (ui.evening === "friends") {
+        score += (bottles >= 3 ? 3 : bottles === 2 ? 1 : -1) + [1, 1, -2][rank] + (wine.volume >= 1.5 ? 3 : 0);
+        if (wine.volume >= 1.5) reasons.push("grand format à partager");
+        else if (bottles >= 2) reasons.push(`${bottles} bouteilles en cave`);
+    } else if (ui.evening === "love") {
+        score += (["RE", "EF", "BR"].includes(style) ? 2 : 0) + [0, 2, 2][rank] + (state === "peak" ? 2 : 0);
+        if (["RE", "EF", "BR"].includes(style)) reasons.push("tout en finesse");
+    } else if (ui.evening === "party") {
+        score += [-2, 1, 4][rank] + (state === "peak" ? 2 : 0) + (wine.volume >= 1.5 ? 2 : 0) + (style === "EF" ? 1 : 0);
+        if (rank === 2) reasons.push("une belle bouteille pour l'occasion");
+    } else if (ui.evening === "geek") {
+        const age = isYear(wine.vintage) ? YEAR - wine.vintage : 0;
+        score += [-2, 1, 3][rank] + Math.min(3, age / 5) + (state === "peak" ? 1 : 0);
+        if (age >= 8) reasons.push(`${age} ans d'âge`);
+    }
+    if (state === "past") reasons.push("à goûter avant de servir, prévois une autre bouteille");
+    return { wine, score, reasons };
+}
+
+/* ---------- Affichage ---------- */
+
+function chips(target, items, current, onPick) {
+    target.replaceChildren(...items.map(([id, label]) => {
+        const button = el("button", "", label);
+        button.type = "button";
+        button.setAttribute("aria-pressed", String(id === current));
+        button.addEventListener("click", () => {
+            for (const other of target.children) other.setAttribute("aria-pressed", String(other === button));
+            onPick(id);
+        });
+        return button;
+    }));
+}
+
+function timeline(vintage, range) {
+    const [first, from, to, last] = range;
+    const start = Math.min(isYear(vintage) ? vintage : first, YEAR);
+    const end = Math.max(last + 1, YEAR + 1);
+    const at = year => ((year - start) / (end - start)) * 100;
+    const bar = el("div", "line");
+    const part = (cls, a, b) => {
+        const node = el("i", cls);
+        node.style.left = at(a) + "%";
+        if (b) node.style.width = at(b) - at(a) + "%";
+        bar.append(node);
+    };
+    part("can", first, last + 1);
+    part("best", from, to + 1);
+    part("now", YEAR + 0.5);
+    const years = el("div", "years");
+    const span = (a, b) => a === b ? String(a) : `${a}–${b}`;
+    years.append(el("span", "", `Apogée ${span(from, to)}`), el("span", "", `Limite ${last}`));
+    const box = el("div");
+    box.append(bar, years);
+    return box;
+}
+
+function card(wine, extra) {
+    const node = el("button", "wine");
+    node.type = "button";
+    const top = el("div", "top");
+    top.append(el("span", "name", [wine.name || "(sans nom)", isYear(wine.vintage) ? wine.vintage : ""].join(" ").trim()), el("span", "state s-" + wine.state, STATES[wine.state]));
+    const count = wine.bottles > 1 ? `${wine.bottles} bouteilles` : "1 bouteille";
+    node.append(top, el("div", "sub", [wine.appellation, wine.kind && KINDS[wine.kind], count].filter(Boolean).join(", ")));
+    if (extra) node.append(el("div", "why", extra));
+    if (wine.range) node.append(timeline(wine.vintage, wine.range));
+    node.append(el("div", "sub", wine.label));
+    node.addEventListener("click", () => {
+        if (typeof sdk !== "undefined") sdk.ui.openWine({ id: wine.id }).catch(() => {});
+    });
+    return node;
+}
+
+function renderTonight() {
+    const rated = cellar.map(rate).filter(Boolean).sort((a, b) => b.score - a.score || a.wine.name.localeCompare(b.wine.name)).slice(0, 5);
+    if (!rated.length) {
+        const text = !cellar.length ? "Ta cave est vide. Ajoute des vins dans PLOC pour avoir des propositions."
+            : "Aucun vin prêt à boire ne va avec ce repas. Essaie un autre plat, ou « Peu importe ».";
+        $("picks").replaceChildren(el("div", "empty", text));
+        return;
+    }
+    $("picks").replaceChildren(...rated.map(({ wine, reasons }) => {
+        const temp = wine.service?.from ? `${wine.service.from}${wine.service.to > wine.service.from ? "–" + wine.service.to : ""} °C` : STYLES[wine.style]?.temp;
+        const parts = [...reasons, temp && `à servir vers ${temp}`].filter(Boolean).join(", ");
+        return card(wine, parts.charAt(0).toUpperCase() + parts.slice(1) + ".");
+    }));
+}
+
+function renderCellar() {
+    const list = cellar.filter(w => ui.state === "all" || w.state === ui.state)
+        .sort((a, b) => STATE_ORDER.indexOf(a.state) - STATE_ORDER.indexOf(b.state) || (a.range?.[a.state === "wait" ? 0 : 3] ?? 0) - (b.range?.[b.state === "wait" ? 0 : 3] ?? 0));
+    $("wines").replaceChildren(...(list.length ? list.slice(0, ui.shown).map(w => card(w)) : [el("div", "empty", "Aucun vin ici pour le moment.")]));
+    $("more").hidden = list.length <= ui.shown;
+}
+
+function renderBase() {
+    const words = norm($("search").value).trim().split(" ").filter(Boolean);
+    const typed = Number($("vintage").value);
+    const vintage = isYear(typed) ? typed : null;
+    const list = BASE.filter(e => (ui.kind === "all" || e.kind === ui.kind)
+        && words.every(word => norm([e.name, e.alias.join(" "), e.zone].join(" ")).includes(" " + word)));
+    $("entries").replaceChildren(...(list.length ? list.map(entry => {
+        const node = el("div", "wine");
+        const top = el("div", "top");
+        top.append(el("span", "name", entry.name));
+        const [a, b, c, d] = entry.years;
+        node.append(top, el("div", "sub", [entry.zone, KINDS[entry.kind].toLowerCase(), b === c ? `apogée à ${b} an${b > 1 ? "s" : ""}` : `apogée de ${b} à ${c} ans`, `limite ${d} ans`].join(", ")));
+        if (vintage) {
+            const range = [a, b, c, d].map(y => vintage + y);
+            const state = stateOf(range);
+            top.append(el("span", "state s-" + state, STATES[state]));
+            node.append(timeline(vintage, range));
+        }
+        return node;
+    }) : [el("div", "empty", "Rien trouvé. Essaie le nom de la région, ou enlève le filtre de couleur.")]));
+}
+
+function showTab(id) {
+    for (const name of ["tonight", "cellar", "base"]) {
+        $(name).hidden = name !== id;
+        $("tab-" + name).setAttribute("aria-selected", String(name === id));
+    }
+}
+
+/* ---------- Données ---------- */
+
+async function loadCellar() {
+    // Première lecture seule : c'est elle qui déclenche la demande d'autorisation.
+    const wines = (await sdk.cellar.wine.getAll()).toArray().filter(w => w.bottles > 0);
+    const c = sdk.cellar;
+    const lists = await Promise.all([c.color, c.appellation, c.region, c.classification, c.bottleFormat].map(repo => repo.getAll()));
+    const [colors, appellations, regions, classifications, formats] = lists.map(list => new Map(list.toArray().map(item => [item.id, item])));
+    return wines.map(w => ({
+        id: w.id, name: w.name ?? "", vintage: w.vintage, bottles: w.bottles, cuvee: w.cuvee ?? "", grapes: w.grapes ?? "",
+        isFavorite: !!w.isFavorite, price: w.estimatePrice || null,
+        color: colors.get(w.colorId)?.name ?? "", appellation: appellations.get(w.appellationId)?.name ?? "",
+        region: regions.get(w.regionId)?.name ?? "", classification: classifications.get(w.classificationId)?.name ?? "",
+        volume: formats.get(w.bottleFormatId)?.volume ?? null,
+        apogee: w.apogee, drinkPeriod: w.drinkPeriod, service: w.service
+    }));
+}
+
+function demoCellar() {
+    const rows = [
+        ["Domaine des Restanques", "Bandol", "Rouge", -12, 4, 28], ["Domaine des Restanques", "Bandol", "Rosé", -2, 5, 17],
+        ["Mas du Pin Vert", "Coteaux d'Aix-en-Provence", "Rouge", -5, 6, 14], ["Clos du Levant", "Cassis", "Blanc", -2, 3, 19],
+        ["Château Belle-Garenne", "Saint-Émilion Grand Cru", "Rouge", -11, 3, 38], ["Château Roquemaure", "Pauillac", "Rouge", -6, 6, 55],
+        ["Domaine Aubrac Père et Fils", "Gevrey-Chambertin", "Rouge", -9, 2, 48], ["Domaine Tissandier", "Meursault", "Blanc", -6, 2, 52],
+        ["Cave des Trois Clochers", "Chablis", "Blanc", -3, 6, 18], ["Domaine du Grand Chêne", "Morgon", "Rouge", -4, 5, 15],
+        ["Maison Verlaine", "Champagne", "Effervescent", -10, 2, 49], ["Domaine des Galets", "Châteauneuf-du-Pape", "Rouge", -9, 3, 36],
+        ["Cave du Vieux Pont", "Côtes du Rhône", "Rouge", -5, 8, 9], ["Château Lamothe-Rive", "Sauternes", "Blanc", -13, 2, 42],
+        ["Domaine de l'Ill", "Alsace", "Blanc", -4, 4, 13], ["Domaine du Chai Voûté", "Arbois Vin Jaune", "Blanc", -15, 1, 45],
+        ["Mas Cap Roig", "Banyuls", "Rouge", -8, 2, 22], ["Domaine des Abîmes Bleus", "Savoie Apremont", "Blanc", -2, 4, 9],
+        ["Cantina Roveri", "Barolo", "Rouge", -4, 2, 46], ["Domaine du Port-Vieux", "Muscadet", "Blanc", -7, 1, 8]
+    ];
+    return rows.map(([name, appellation, color, age, bottles, price], i) => ({
+        id: "demo-" + i, name, appellation, color, vintage: YEAR + age, bottles, price, volume: i === 7 ? 1.5 : 0.75,
+        cuvee: "", grapes: "", region: "", classification: "", isFavorite: false, apogee: null, drinkPeriod: null, service: null
+    }));
+}
+
+async function init() {
+    for (const name of ["tonight", "cellar", "base"]) $("tab-" + name).addEventListener("click", () => showTab(name));
+    for (const [id, items, key] of [["meals", MEALS, "meal"], ["evenings", EVENINGS, "evening"]]) {
+        $(id).replaceChildren(...items.map(([value, label]) => new Option(label, value)));
+        $(id).value = ui[key];
+        $(id).addEventListener("change", () => { ui[key] = $(id).value; renderTonight(); });
+    }
+    chips($("kinds"), [["all", "Tous"], ...Object.entries(KINDS)], ui.kind, id => { ui.kind = id; renderBase(); });
+    $("vintage").value = YEAR - 5;
+    $("vintage").addEventListener("input", renderBase);
+    $("search").addEventListener("input", renderBase);
+    $("more").addEventListener("click", () => { ui.shown += PAGE; renderCellar(); });
+    renderBase();
+
+    const demo = typeof sdk === "undefined";
+    $("banner").hidden = !demo;
+    prepare(demo ? demoCellar() : await loadCellar());
+
+    const ready = cellar.filter(w => w.state === "peak" || w.state === "soon").length;
+    const soon = cellar.filter(w => w.state === "soon").length;
+    $("summary").textContent = !cellar.length ? "Ta cave est vide."
+        : `${cellar.length} vin${cellar.length > 1 ? "s" : ""} en cave, ${ready} à point${soon ? `, dont ${soon} à boire vite` : ""}`;
+    const counts = STATE_ORDER.map(s => [s, cellar.filter(w => w.state === s).length]).filter(([, n]) => n);
+    chips($("states"), [["all", `Tous (${cellar.length})`], ...counts.map(([s, n]) => [s, `${STATES[s]} (${n})`])], ui.state, id => { ui.state = id; ui.shown = PAGE; renderCellar(); });
+    renderTonight();
+    renderCellar();
+}
+
+init().catch(error => {
+    // Accès à la cave refusé : on ferme, sans redemander.
+    if (error.code === "PERMISSION_DENIED") return sdk.ui.closeWindow();
+    $("summary").textContent = "La cave n'a pas pu être lue : " + error.message + ". La base reste consultable.";
+});
+})();
+</script>
+</body>
+</html>
